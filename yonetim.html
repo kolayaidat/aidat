@@ -729,8 +729,8 @@
     <p class="login-sub">Devam etmek için yönetici şifresini girin.</p>
     <form id="loginForm">
       <div class="field" id="siteCodeField">
-        <label for="siteCodeInput">Apartman Bağlantı Kodu (veya /exec Adresi)</label>
-        <input id="siteCodeInput" class="input" type="text" placeholder="AKfycb... veya https://script.google.com/.../exec" required autocomplete="off" />
+        <label for="siteCodeInput">Site / Apartman Kodu</label>
+        <input id="siteCodeInput" class="input" type="text" placeholder="örn: hzr7" required autocomplete="off" />
       </div>
       <div class="field">
         <label for="passInput">Yönetici Şifresi</label>
@@ -873,7 +873,7 @@
       <!-- 2027 AİDAT & BÜTÇE SİMÜLATÖRÜ -->
       <div class="card">
         <div class="sec-head">
-          <div class="sec-title">2027 Aidat &amp; Bütçe Simülatörü</div>
+          <div class="sec-title" id="simTitleHdr">Gelecek Yıl Aidat &amp; Bütçe Simülatörü</div>
           <button class="sec-link no-print" onclick="simulatorSifirla()">↺ Sıfırla</button>
         </div>
         <div id="simBazBox" class="sim-baz-box">Veriler yükleniyor...</div>
@@ -907,7 +907,7 @@
           </div>
         </div>
 
-        <button class="btn btn-navy btn-full no-print" onclick="teklifMetniKopyala()">📋 2027 Aidat Teklif Metnini Kopyala</button>
+        <button class="btn btn-navy btn-full no-print" onclick="teklifMetniKopyala()">📋 Yeni Yıl Aidat Teklif Metnini Kopyala</button>
       </div>
 
       <!-- SİSTEM DURUMU -->
@@ -916,10 +916,14 @@
           <div class="sec-title">Sistem Durumu</div>
           <button class="sec-link no-print" onclick="sekmeAc('islemler')">Yönet →</button>
         </div>
-        <div class="sys-grid">
+        <div class="sys-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));">
           <div class="sys-box">
             <div class="sys-lbl">Hesap Tarihi</div>
             <div class="sys-val" id="sysHesapVal" style="color:var(--green);">Canlı</div>
+          </div>
+          <div class="sys-box">
+            <div class="sys-lbl">Lisans / Abonelik</div>
+            <div class="sys-val" id="sysLisansVal" style="color:var(--green);">Aktif</div>
           </div>
           <div class="sys-box">
             <div class="sys-lbl">Duyuru</div>
@@ -1049,6 +1053,11 @@
       <!-- TEK TIKLA İŞLEMLER -->
       <div class="card">
         <div class="action-list">
+          <button class="action-row" onclick="komutCalistir('daire_senkronize', {}, true)">
+            <div class="act-icon blue">🔗</div>
+            <div><div class="act-title">Daire İsimlerini &amp; Eksik Linkleri Eşitle</div><div class="act-sub">Yeni eklenen dairelere kriptografik kod &amp; link üret</div></div>
+          </button>
+
           <button class="action-row" onclick="komutCalistir('cache_temizle', {}, true)">
             <div class="act-icon yellow">🔄</div>
             <div><div class="act-title">Önbelleği Temizle</div><div class="act-sub">Değişiklikleri anında yansıt</div></div>
@@ -1084,15 +1093,7 @@
             <div><div class="act-title">Sekmeleri Renk Kodla</div><div class="act-sub">Yeşil / Sarı / Kırmızı düzenini uygula</div></div>
           </button>
 
-          <button class="action-row" id="isitmaRowBtn" onclick="isitmaToggle()">
-            <div class="act-icon red">🔥</div>
-            <div><div class="act-title">Sunucu Isıtma</div><div class="act-sub" id="isitmaRowSub">Kontrol ediliyor...</div></div>
-          </button>
 
-          <button class="action-row" id="autoPdfRowBtn" onclick="autoPdfToggle()">
-            <div class="act-icon purple">📅</div>
-            <div><div class="act-title">Ay Sonu Otomatik PDF</div><div class="act-sub" id="autoPdfRowSub">Kontrol ediliyor...</div></div>
-          </button>
         </div>
 
         <div class="danger-row">
@@ -1164,26 +1165,14 @@
 
 <script>
 // =========================================================================
-// KOLAYAİDAT BAĞIMSIZ YÖNETİM PANELİ — v1.0.0
-// Her apartman kendi Google Apps Script /exec adresiyle (veya ?s=SCRIPT_ID ile) bağlanır.
+// KOLAYAİDAT MERKEZİ SaaS YÖNETİM PANELİ — v2.0.0
+// ⚙️ TEK AYAR: MERKEZ_CRM Apps Script Web App (/exec) adresini buraya yapıştırın.
 // =========================================================================
-function apiUrlCoz(raw) {
-  const s = String(raw || '').trim();
-  if (!s) return '';
-  if (/^https:\/\/script\.google\.com\/macros\/s\/[a-zA-Z0-9_-]+\/exec/i.test(s)) return s.split('?')[0];
-  if (/^[a-zA-Z0-9_-]{20,}$/.test(s)) return 'https://script.google.com/macros/s/' + s + '/exec';
-  return '';
-}
-function scriptIdCikar(raw) {
-  const s = String(raw || '').trim();
-  const m = s.match(/\/macros\/s\/([a-zA-Z0-9_-]+)\/exec/i);
-  if (m && m[1]) return m[1];
-  return /^[a-zA-Z0-9_-]{20,}$/.test(s) ? s : '';
-}
+const GOOGLE_API_URL = 'https://script.google.com/macros/s/AKfycbw3BfEKWTaTXr9x8mMRgbKxEN857GTxpWW3qlzYFSj8TJeNozzvsmZkjZY5eP59lrI/exec';
 
 let S = {
   pass: '',
-  musteri: new URLSearchParams(window.location.search).get('s') || new URLSearchParams(window.location.search).get('api') || '',
+  musteri: (new URLSearchParams(window.location.search).get('m') || new URLSearchParams(window.location.search).get('site') || '').trim().toLowerCase(),
   data: null,
   calc: null,
   borcFilter: 'toplamBorclu',
@@ -1230,11 +1219,16 @@ function sekmeAc(tab) {
 // JSONP API İstemcisi
 function apiCall(params) {
   return new Promise((resolve, reject) => {
-    const hedefUrl = apiUrlCoz(S.musteri);
-    if (!hedefUrl) {
-      reject(new Error('Geçerli bir Apartman Bağlantı Kodu (AKfycb...) veya /exec adresi girin.'));
+    if (!GOOGLE_API_URL || GOOGLE_API_URL.indexOf('MERKEZ_CRM_EXEC_ID_BURAYA') > -1) {
+      reject(new Error('yonetim.html içindeki GOOGLE_API_URL satırına MERKEZ_CRM /exec adresini yapıştırın.'));
       return;
     }
+    const mKod = String(S.musteri || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+    if (!mKod) {
+      reject(new Error('Lütfen geçerli bir Site / Apartman Kodu girin.'));
+      return;
+    }
+    const hedefUrl = GOOGLE_API_URL;
     const cbName = 'adminCb_' + Date.now() + '_' + (++S.cbCounter);
     const script = document.createElement('script');
     let done = false;
@@ -1259,7 +1253,7 @@ function apiCall(params) {
     q.set('p', S.pass);
     q.set('callback', cbName);
     q.set('_t', String(Date.now()));
-    if (S.musteri) q.set('m', S.musteri);
+    q.set('m', mKod);
     Object.keys(params || {}).forEach(k => {
       if (params[k] !== undefined && params[k] !== null) q.set(k, String(params[k]));
     });
@@ -1336,7 +1330,7 @@ document.getElementById('loginForm').addEventListener('submit', async (ev) => {
   const btn = document.getElementById('loginBtn');
   errEl.style.display = 'none';
   S.pass = document.getElementById('passInput').value.trim();
-  const kodIn = document.getElementById('siteCodeInput').value.trim();
+  const kodIn = document.getElementById('siteCodeInput').value.trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
   if (kodIn) S.musteri = kodIn;
 
   btn.disabled = true;
@@ -1346,8 +1340,8 @@ document.getElementById('loginForm').addEventListener('submit', async (ev) => {
     if (!res || !res.ok) throw new Error((res && res.hata) || 'Şifre hatalı veya bağlantı kurulamadı.');
     const remember = document.getElementById('rememberChk').checked;
     const store = remember ? localStorage : sessionStorage;
-    store.setItem('ka_ind_adm_p', S.pass);
-    if (S.musteri) store.setItem('ka_ind_adm_s', S.musteri);
+    store.setItem('ka_saas_adm_p', S.pass);
+    if (S.musteri) store.setItem('ka_saas_adm_m', S.musteri);
     S.data = res;
     document.getElementById('loginScreen').style.display = 'none';
     document.getElementById('app').style.display = 'block';
@@ -1362,8 +1356,8 @@ document.getElementById('loginForm').addEventListener('submit', async (ev) => {
 });
 
 function cikisYap() {
-  localStorage.removeItem('ka_ind_adm_p');
-  sessionStorage.removeItem('ka_ind_adm_p');
+  localStorage.removeItem('ka_saas_adm_p');
+  sessionStorage.removeItem('ka_saas_adm_p');
   S.pass = ''; S.data = null;
   document.getElementById('app').style.display = 'none';
   document.getElementById('loginScreen').style.display = 'flex';
@@ -1496,6 +1490,8 @@ function paneliCiz() {
   sysHesap.style.color = sis.hesapDondu ? 'var(--blue)' : 'var(--green)';
   document.getElementById('sysDuyuruVal').textContent = sis.duyuru ? 'Aktif' : 'Gizli (Boş)';
   document.getElementById('sysLogVal').textContent = (sis.logSayisi || 0) + ' kayıt';
+  const lisEl = document.getElementById('sysLisansVal');
+  if (lisEl) lisEl.textContent = sis.lisansBitis || 'Sınırsız ✓';
 
   grafikleriCiz(d, c);
   ozetUyariHTMLGuncelle();
@@ -2089,6 +2085,8 @@ function simulatorSifirla() {
 
   document.getElementById('simArtis').value = 35;
   document.getElementById('simYedek').value = 10;
+  const simHdr = document.getElementById('simTitleHdr');
+  if (simHdr) simHdr.textContent = (Number(c.yil || 2026) + 1) + ' Aidat & Bütçe Simülatörü';
   document.getElementById('simBazBox').innerHTML =
     `<strong>${c.yil || 2026} Baz Verisi:</strong> Yıllıklandırılmış gider <strong>${tl(simState.yillikBaz)}</strong> · ` +
     `Aktif daire: <strong>${simState.aktifDaire}</strong> · Mevcut aidat: <strong>${tl(simState.mevcutAidat)}</strong> · ` +
@@ -2127,7 +2125,7 @@ function teklifMetniKopyala() {
     `• Arıza / Yedek Akçe Payı: %${yedek}\n\n` +
     `👉 %100 Tahsilat Varsayımıyla Aylık Aidat: ${tl(simState.tamOneri)}\n` +
     `👉 Gerçekçi Öneri (${yuzde(simState.gercekOran, 0)} tahsilatla açık vermez): ${tl(simState.gercekciOneri)}`;
-  navigator.clipboard.writeText(metin).then(() => toast('📋 2027 aidat teklif metni kopyalandı!')).catch(() => prompt('Kopyalayın:', metin));
+  navigator.clipboard.writeText(metin).then(() => toast('📋 Yeni yıl aidat teklif metni kopyalandı!')).catch(() => prompt('Kopyalayın:', metin));
 }
 
 function genelKurulMetniKopyala() {
@@ -2217,9 +2215,9 @@ function filtrelenmisDaireler() {
 function daireLinkUret(kod) {
   const sis = (S.data && S.data.sistem) || {};
   const base = (sis.webAppUrl || (window.location.origin + window.location.pathname.replace(/[^/]*$/, 'index.html'))).trim().replace(/\/$/, '');
-  const sId = scriptIdCikar(S.musteri) || sis.scriptId || '';
+  const mKod = String(S.musteri || sis.siteKodu || '').trim().toLowerCase();
   const sep = base.indexOf('?') === -1 ? '?' : '&';
-  return sId ? `${base}${sep}s=${encodeURIComponent(sId)}&k=${encodeURIComponent(kod)}` : `${base}${sep}k=${encodeURIComponent(kod)}`;
+  return mKod ? `${base}${sep}m=${encodeURIComponent(mKod)}&k=${encodeURIComponent(kod)}` : `${base}${sep}k=${encodeURIComponent(kod)}`;
 }
 
 function waLinkUret(x) {
@@ -2352,13 +2350,7 @@ function islemleriCiz(sis, bildirimler) {
   document.getElementById('hesapTarihiInput').value = sis.hesapDondu ? (sis.hesapTarihi || '') : '';
   document.getElementById('logCleanSub').textContent = `Şu an ${sis.logSayisi || 0} ziyaret kaydı var.`;
 
-  const isitEl = document.getElementById('isitmaRowSub');
-  isitEl.textContent = sis.isitmaAktif ? 'Aktif (10 dk) · Kapat' : 'Kapalı · Aç';
-  isitEl.style.color = sis.isitmaAktif ? 'var(--green)' : 'var(--muted)';
 
-  const pdfEl = document.getElementById('autoPdfRowSub');
-  pdfEl.textContent = sis.aySonuPdfAktif ? 'Aktif (Ay sonu 22:00) · Kapat' : 'Kapalı · Aç';
-  pdfEl.style.color = sis.aySonuPdfAktif ? 'var(--green)' : 'var(--muted)';
 
   const ayarlar = [
     { key: 'SITE_ADI', label: 'Site / Apartman Adı', val: sis.siteAdi || '' },
@@ -2368,7 +2360,6 @@ function islemleriCiz(sis, bildirimler) {
     { key: 'YONETIM_WHATSAPP', label: 'WhatsApp (905...)', val: sis.yonetimWhatsapp || '' },
     { key: 'YONETICI_EMAIL', label: 'Yönetici E-posta', val: sis.yoneticiEmail || '' },
     { key: 'YIL', label: 'Aktif Yıl', val: sis.aktifYil || '' },
-    { key: 'APPS_SCRIPT_URL', label: 'Apps Script /exec URL', val: sis.appsScriptUrl || '' },
     { key: 'PDF_ARSIV_KLASOR_ID', label: 'Drive PDF Klasör ID', val: sis.pdfArsivKlasorId || '' },
     { key: 'ODEME_BILDIRIM_AKTIF', label: 'Ödeme Bildirimi', val: sis.odemeBildirimAktif ? 'EVET' : 'HAYIR' },
     { key: 'ZIYARET_LOG_AKTIF', label: 'Ziyaret Logu', val: sis.ziyaretLogAktif ? 'EVET' : 'HAYIR' }
@@ -2411,12 +2402,12 @@ function autoPdfToggle() {
 
 // Otomatik oturum geri yükleme
 (function init() {
-  const savedS = localStorage.getItem('ka_ind_adm_s') || sessionStorage.getItem('ka_ind_adm_s') || '';
+  const savedS = localStorage.getItem('ka_saas_adm_m') || sessionStorage.getItem('ka_saas_adm_m') || '';
   if (!S.musteri && savedS) S.musteri = savedS;
   if (S.musteri) document.getElementById('siteCodeInput').value = S.musteri;
 
-  const savedP = localStorage.getItem('ka_ind_adm_p') || sessionStorage.getItem('ka_ind_adm_p');
-  if (savedP && apiUrlCoz(S.musteri)) {
+  const savedP = localStorage.getItem('ka_saas_adm_p') || sessionStorage.getItem('ka_saas_adm_p');
+  if (savedP && S.musteri && GOOGLE_API_URL.indexOf('MERKEZ_CRM_EXEC_ID_BURAYA') === -1) {
     S.pass = savedP;
     apiCall({ cmd: 'dashboard' }).then(res => {
       if (res && res.ok) {

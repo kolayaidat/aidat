@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- KOLAYAİDAT BAĞIMSIZ SAKİN PANELİ — v1.0.0 | (?s=SCRIPT_ID&k=DAIRE_KODU) -->
+<!-- KOLAYAİDAT MERKEZİ SaaS SAKİN PANELİ — v2.0.0 | (?m=SITE_KODU&k=DAIRE_KODU) -->
 <html lang="tr">
 <head>
     <meta charset="UTF-8">
@@ -187,25 +187,25 @@
     </style>
 
 <script>
-// PWA: kayıtlı apartman script kodu (s) ve daire kodunu (k) hatırla
+// PWA: kayıtlı site kodu (m) ve daire kodunu (k) hatırla
 (function () {
     var params = new URLSearchParams(window.location.search);
-    var sCode = params.get('s') || params.get('api');
+    var mCode = params.get('m') || params.get('musteri') || params.get('site');
     var kCode = params.get('k') || params.get('id');
-    if (sCode && kCode) {
+    if (mCode && kCode) {
         try {
-            localStorage.setItem('ka_ind_s', sCode);
-            localStorage.setItem('ka_ind_k', kCode);
+            localStorage.setItem('ka_saas_m', mCode);
+            localStorage.setItem('ka_saas_k', kCode);
         } catch (e) {}
     } else if (!kCode) {
         var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
         if (standalone) {
             try {
-                var savedS = localStorage.getItem('ka_ind_s');
-                var savedK = localStorage.getItem('ka_ind_k');
-                if (savedS && savedK) {
+                var savedM = localStorage.getItem('ka_saas_m');
+                var savedK = localStorage.getItem('ka_saas_k');
+                if (savedM && savedK) {
                     var u = new URL(window.location.href);
-                    u.searchParams.set('s', savedS);
+                    u.searchParams.set('m', savedM);
                     u.searchParams.set('k', savedK);
                     window.location.replace(u.toString());
                 }
@@ -344,20 +344,14 @@
     </div>
 
     <script>
+        // ⚙️ TEK AYAR: MERKEZ_CRM Apps Script Web App (/exec) adresini buraya yapıştırın
+        const GOOGLE_API_URL = 'https://script.google.com/macros/s/AKfycbw3BfEKWTaTXr9x8mMRgbKxEN857GTxpWW3qlzYFSj8TJeNozzvsmZkjZY5eP59lrI/exec';
         const LOCAL_PANEL_CACHE_MS = 5 * 60 * 1000;
         var apiTimeoutHandle = null, apiCevapGeldi = false;
-        var panelKod = '', scriptId = '', apiBaseUrl = '';
+        var panelKod = '', musteriKod = '';
         var ziyaretLogGonderildi = false, panelCacheGosterildi = false, aktifApiScript = null;
         var toastTimer = null, sonPanelVerisi = null, durumDosya = null, durumUrl = '';
         var AY_ADLARI = ['Ocak','Şubat','Mart','Nisan','Mayıs','Haziran','Temmuz','Ağustos','Eylül','Ekim','Kasım','Aralık'];
-
-        function apiUrlCoz_(raw) {
-            var s = String(raw || '').trim();
-            if (!s) return '';
-            if (/^https:\/\/script\.google\.com\/macros\/s\/[a-zA-Z0-9_-]+\/exec/i.test(s)) return s.split('?')[0];
-            if (/^[a-zA-Z0-9_-]{20,}$/.test(s)) return 'https://script.google.com/macros/s/' + s + '/exec';
-            return '';
-        }
 
         function temizleKurus(v) { return typeof v === 'string' ? v.replace(/,00/g, '') : v; }
         function ibanTemiz(v) { return String(v || '').replace(/\s+/g, '').trim(); }
@@ -389,7 +383,7 @@
             return 0;
         }
 
-        function cacheKey_() { return 'ka_panel_cache_' + scriptId + '_' + panelKod; }
+        function cacheKey_() { return 'ka_saas_cache_' + musteriKod + '_' + panelKod; }
         function cacheOku_() {
             try {
                 var raw = localStorage.getItem(cacheKey_()); if (!raw) return null;
@@ -402,12 +396,14 @@
 
         function paneliBaslat() {
             var qs = new URLSearchParams(window.location.search);
-            var rawS = qs.get('s') || qs.get('api') || '';
+            musteriKod = (qs.get('m') || qs.get('musteri') || qs.get('site') || '').trim().toLowerCase();
             panelKod = (qs.get('k') || qs.get('id') || '').trim();
-            apiBaseUrl = apiUrlCoz_(rawS);
-            scriptId = rawS.replace(/^.*\/macros\/s\//i, '').replace(/\/exec.*$/i, '');
 
-            if (!apiBaseUrl || !panelKod) {
+            if (!GOOGLE_API_URL || GOOGLE_API_URL.indexOf('MERKEZ_CRM_EXEC_ID_BURAYA') > -1) {
+                showError('Kurulum Eksik', 'index.html içindeki GOOGLE_API_URL satırına MERKEZ_CRM /exec adresi yapıştırılmalıdır.');
+                return;
+            }
+            if (!musteriKod || !panelKod) {
                 showError('Geçersiz Bağlantı', 'Bağlantı eksik veya hatalı. Lütfen apartman yöneticinizden size özel kişisel linkinizi isteyiniz.');
                 return;
             }
@@ -423,7 +419,7 @@
 
             aktifApiScript = document.createElement('script');
             aktifApiScript.async = true;
-            aktifApiScript.src = apiBaseUrl + '?k=' + encodeURIComponent(panelKod) + '&callback=veriYukle&_t=' + Date.now();
+            aktifApiScript.src = GOOGLE_API_URL + '?m=' + encodeURIComponent(musteriKod) + '&k=' + encodeURIComponent(panelKod) + '&callback=veriYukle&_t=' + Date.now();
             aktifApiScript.onerror = function() {
                 if (apiCevapGeldi) return;
                 clearTimeout(apiTimeoutHandle);
@@ -616,7 +612,7 @@
                 ziyaretLogGonderildi = true;
                 var ls = document.createElement('script');
                 ls.async = true;
-                ls.src = apiBaseUrl + '?mode=log&k=' + encodeURIComponent(panelKod) + '&callback=logYazildi&_t=' + Date.now();
+                ls.src = GOOGLE_API_URL + '?mode=log&m=' + encodeURIComponent(musteriKod) + '&k=' + encodeURIComponent(panelKod) + '&callback=logYazildi&_t=' + Date.now();
                 document.body.appendChild(ls);
             }
         }
@@ -632,7 +628,7 @@
             d.className = 'bildirim-durum'; d.textContent = 'Gönderiliyor...';
             var s = document.createElement('script');
             s.async = true;
-            s.src = apiBaseUrl + '?mode=bildir&k=' + encodeURIComponent(panelKod) + '&callback=bildirimSonucu&_t=' + Date.now();
+            s.src = GOOGLE_API_URL + '?mode=bildir&m=' + encodeURIComponent(musteriKod) + '&k=' + encodeURIComponent(panelKod) + '&callback=bildirimSonucu&_t=' + Date.now();
             document.body.appendChild(s);
         });
         function bildirimSonucu(r) {
